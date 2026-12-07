@@ -79,10 +79,31 @@
 
 <!-- 基礎・実装・発展1・発展2の順に進め、できたところまで書いて提出します。 -->
 
-- どこまで進んだか：基礎 / 実装 / 発展1 / 発展2
-- やったこと：
+- どこまで進んだか：基礎（実装以降は未着手）
+- やったこと：演習の STEP 1〜5 でチャットアプリを AWS にデプロイし、画面ログイン・回答・401・Lambda ログを確認した。そのうえで、基礎の4項目（動作・公開範囲・構成・月額試算）を記録した。
 - 基礎の記録（動作・公開範囲・構成・月額試算。実装・発展1・発展2 は下の欄に書きます）：
-- AI ツールを使った箇所と、自分で確かめた範囲：
+
+  - 動作：Lambda のログ（2026-12-07 05:29 UTC 台）で、使用モデルは `us.amazon.nova-lite-v1:0`、`stopReason` は `end_turn`、`usage` は入力 2・出力 48・合計 50 トークンだった。`REPORT` は `Duration` 2677.57 ms、`Billed Duration` 3032 ms、`Max Memory Used` 90 MB（メモリ 128 MB）、`Init Duration` 353.77 ms で、コールドスタートの呼び出しだった。ログイン前の API は 401 で、Lambda のログには出なかった。
+  - 公開範囲：
+    - 画面（CloudFront の URL）：HTTPS で誰でも開ける。ただし URL は公開していない。S3 バケットは `block_public_acls` などで直接の公開を禁止していて、CloudFront 経由（OAC）でだけ配信される。
+    - API（`POST /chat`）：API Gateway の Cognito オーソライザー（`COGNITO_USER_POOLS`）で保護され、トークンがなければ 401 になる。認証なしなのは CORS 用の `OPTIONS` だけ。
+    - サインアップ：Cognito は `allow_admin_create_user_only = true` で、画面からの登録はできない。ログインできるのは `allowed_emails` に書いたアドレス（1 人）だけ。
+    - Lambda の権限：Bedrock の `InvokeModel` と `InvokeModelWithResponseStream`（と共有 Bedrock のロールを引き受ける `sts:AssumeRole`）だけ。
+    - ログインしないとできないこと：チャット API の呼び出し（＝Bedrock の利用）。
+  - 構成（`terraform state list` から。`data.` を除いた 36 個）：
+    - 画面の配信（CDN）：`aws_cloudfront_distribution.website`、`aws_cloudfront_origin_access_control.website`
+    - 画面ファイルの保存：`aws_s3_bucket.website` と、`aws_s3_bucket_policy`・`aws_s3_bucket_public_access_block`・`aws_s3_bucket_cors_configuration`・`aws_s3_object`（`config_js`・`index_html`・`frontend`×2）
+    - 利用者の認証：`aws_cognito_user_pool.chatbot`、`aws_cognito_user_pool_client.chatbot`、`aws_cognito_user.allowed`
+    - API の入口：`aws_api_gateway_rest_api.chatbot`、`aws_api_gateway_resource.chat`、`aws_api_gateway_method`（`chat_post`・`options`×2）、`aws_api_gateway_authorizer.cognito`、`aws_api_gateway_integration`、`aws_api_gateway_deployment.chatbot`、`aws_api_gateway_stage.prod` ほか
+    - アプリの処理：`aws_lambda_function.chat`、`aws_lambda_permission.api_gateway`、`aws_iam_role.chat_lambda`、`aws_iam_role_policy.chat_lambda_bedrock`、`aws_iam_role_policy_attachment.chat_lambda_basic`
+    - 回答の生成：Bedrock のリソースは Terraform では作らない。Lambda の環境変数 `MODEL_ID` と IAM 権限で呼び出す。
+    - ログ：`aws_cloudwatch_log_group.chat_lambda`
+  - 月額試算（推論。無料利用枠を引く前。1 か月 20,000 回の質問を仮定。利用者 100 人 × 1 日 10 回 × 20 日）：
+    - 単価（講義資料 p.95・p.98 の値。Amazon Nova Lite、米国内、Standard 従量）：入力 $0.06・出力 $0.24 / 100 万トークン。提出前に、Bedrock の料金ページで最新の値を確認する。
+    - ① 実測の usage で計算：入力 2 トークン、出力 48 トークン / 回 → 入力 0.04M、出力 0.96M トークン。0.04 × 0.06 + 0.96 × 0.24 = $0.0024 + $0.2304 ≒ **$0.23 / 月**。ただし 1 回目の短い質問（`Hello`）の値なので、下限に近い。
+    - ② 講義資料の仮定で計算：入力 2,000、出力 500 トークン / 回 → 入力 40M、出力 10M トークン。40 × 0.06 + 10 × 0.24 = **$4.80 / 月**。会話が続くと履歴が入力に含まれるので、実際は①と②の間か、②より大きくなりうる。
+    - 推論以外（概算。単価は料金ページで未確認）：Lambda は 20,000 回 × 約 2.7 秒 × 0.125 GB ≒ 6,750 GB 秒で、1 ドル未満の見込み。API Gateway・CloudFront・S3・CloudWatch Logs・Cognito も、この規模では少額の見込み。無料利用枠の条件も別に確認する。
+- AI ツールを使った箇所と、自分で確かめた範囲：Claude Code（AI ツール）に、`terraform plan` の実行、`answer.md` の下書き、公開範囲・構成の整理を手伝ってもらった。自分で確かめたのは、ログイン・回答・401 の動作と、Lambda のログの内容。月額試算の単価は講義資料の値で、公式の料金ページはこれから確認する。
 - 気づき・疑問：
 
 ### 実装 の記録
