@@ -148,6 +148,6 @@
 <!-- 宿題まで書き終え、もう AWS を使わないと決めたときに片付けて、この欄を書いて push します。
      期限を過ぎても発展を続ける場合は「後で行う」を選んで予定の時期を書き、片付けたらこの欄を書き直して push します。 -->
 
-- 片付けの状況：済 / 後で行う（予定の時期：　　）
-- `terraform destroy` の最後の行：
-- state 用のバケットの削除（`delete-state-bucket.sh` の最後の行。バケット名に含まれるアカウント ID は伏せます）：
+- 片付けの状況：済（演習の1週間後の 2026-12-14 に実施。宿題の基礎まで終えたあと、片付けが遅れて1週間リソースを残していた。実装・発展1・発展2 は未着手のまま片付けた）
+- `terraform destroy` の最後の行：`Destroy complete! Resources: 36 destroyed.`
+- state 用のバケットの削除（`delete-state-bucket.sh` の最後の行。バケット名に含まれるアカウント ID は伏せます）：`バケット simplechat-tfstate-<ACCOUNT_ID>-us-east-1 を削除しました。`（削除後に `head-bucket` が 404 になることも確認。あわせて Lambda・API Gateway・Cognito・CloudFront・S3・ログが 0 件であることも CLI で確認した）
